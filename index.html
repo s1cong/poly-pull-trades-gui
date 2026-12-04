@@ -1,0 +1,365 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PM Trades</title>
+<script src="https://unpkg.com/lightweight-charts@5.1.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="api.js"></script>
+<style>
+:root{--bg:#f6f6f3;--card:#fff;--ink:#16161a;--mute:#6b6b72;--line:#e2e2dc;--buy:#14965a;--sell:#d23c32;--acc:#1652f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+nav{display:flex;gap:4px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--card);align-items:center;flex-wrap:wrap}
+nav a{padding:6px 12px;border-radius:6px;color:var(--mute);text-decoration:none;font-weight:600}
+nav a.on{background:#eef0f3;color:var(--ink)}
+header{padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label.f{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+#slug{width:min(520px,90vw)}
+button{font:inherit;padding:7px 12px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:disabled{opacity:.5}
+#msg{color:var(--mute);font-size:13px}#msg.err{color:var(--sell)}
+main{padding:14px 20px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+#mk{display:flex;gap:6px;flex-wrap:wrap}
+.mt{display:flex;flex-direction:column;align-items:flex-start;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;min-width:120px}
+.mt b{font-size:13px}.mt span{font-size:11px;color:var(--mute)}
+.mt.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:6px 11px;color:var(--mute);font-weight:600;background:#fff}
+.seg button.on{background:#eef0f3;color:var(--ink)}
+.hint{font-size:12px;color:var(--mute)}
+.stats{display:flex;gap:22px;flex-wrap:wrap;margin:2px 0 8px}
+.stats div{display:flex;flex-direction:column}.stats b{font-size:18px;font-variant-numeric:tabular-nums}.stats span{font-size:11px;color:var(--mute)}
+.cw{position:relative;height:560px}
+#chart{position:absolute;inset:0}
+#tip{position:absolute;z-index:5;pointer-events:none;background:#16161a;color:#fff;font-size:12px;padding:7px 9px;border-radius:6px;display:none;max-width:280px;line-height:1.5}
+#legend{position:absolute;left:10px;top:6px;z-index:4;font-size:12px;color:var(--mute);pointer-events:none}
+details{font-size:13px}details textarea{width:100%;font:13px ui-monospace,monospace;padding:6px;border:1px solid var(--line);border-radius:6px;margin-top:4px}
+.tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.scroll{overflow:auto;max-height:620px;border:1px solid var(--line);border-radius:8px}
+#tbl{border-collapse:collapse;width:auto;min-width:100%;font-size:13px}
+#tbl th,#tbl td{padding:6px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+#tbl td:last-child,#tbl th:last-child{width:100%}
+#tbl th{position:sticky;top:0;background:#fafaf7;z-index:2;user-select:none}
+#tbl th .fb{border:0;background:none;padding:0 3px;margin-left:4px;color:var(--mute);font-size:12px;cursor:pointer}
+#tbl th .fb.act{color:#fff;background:var(--acc);border-radius:4px}
+#tbl td.n,#tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
+.BUY{color:var(--buy);font-weight:600}.SELL{color:var(--sell);font-weight:600}
+a.w{color:var(--acc);text-decoration:none;font-family:ui-monospace,monospace;font-size:12px}
+.pop{position:fixed;z-index:20;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.14);padding:10px;width:290px;font-size:13px}
+.pop .srt{display:flex;gap:6px;margin-bottom:8px}.pop .srt button{flex:1;padding:5px}
+.pop .lst{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:6px 0;padding:4px 0}
+.pop .lst label{display:flex;gap:7px;align-items:center;padding:3px 8px;cursor:pointer}
+.pop .lst label:hover{background:#f4f5f7}
+.pop .lst label span{margin-left:auto;color:var(--mute);font-size:11px}
+.pop .lst label em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.pop .acts{display:flex;gap:6px;justify-content:space-between;align-items:center}
+.pop .acts a{color:var(--acc);cursor:pointer;font-size:12px}
+.pop input{width:100%;padding:6px 8px}.pop input[type=checkbox]{width:auto;padding:0;flex:none}
+.pop .rng{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+.pop .foot{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+#fchips{display:flex;gap:6px;flex-wrap:wrap}
+#fchips span{background:#eaf0ff;color:var(--acc);border-radius:99px;padding:2px 9px;font-size:12px;cursor:pointer}
+</style></head><body>
+<nav><a href="index.html" class="on">Trades</a><a href="pm.html">PM chart</a><a href="kline.html">K-line</a></nav>
+<header>
+  <h1 id="title">Polymarket trades</h1>
+  <div class="row">
+    <label class="f">Event URL or slug<input id="slug" placeholder="https://polymarket.com/event/..."></label>
+    <label class="f">Start (PT)<input id="start" type="datetime-local"></label>
+    <label class="f">End (PT, empty = now)<input id="end" type="datetime-local"></label>
+    <button data-h="6">6h</button><button data-h="24">24h</button><button data-h="168">7d</button><button data-h="all">Since open</button>
+    <button class="pri" id="go">Fetch</button>
+    <span id="msg"></span>
+  </div>
+</header>
+<main>
+  <div class="card">
+    <div id="mk"><span class="hint">Fetch an event, then pick a market here. One market is shown at a time.</span></div>
+  </div>
+  <div class="card">
+    <div class="bar">
+      <span class="hint">Show trades</span>
+      <div class="seg" id="minsz"><button data-v="0" class="on">All</button><button data-v="100">$100+</button><button data-v="1000">$1k+</button><button data-v="10000">$10k+</button></div>
+      <input id="minc" type="number" min="0" step="any" placeholder="min $" style="width:90px">
+      <div class="seg" id="dir"><button data-v="all" class="on">Both</button><button data-v="yes">Bet Yes</button><button data-v="no">Bet No</button></div>
+      <span class="hint" id="bcount"></span>
+      <span class="hint" style="margin-left:auto">● green = bet Yes (buy Yes / sell No) · ● red = bet No · size = USDC · click a bubble to follow that wallet</span>
+    </div>
+    <div class="stats" id="stats"></div>
+    <details id="evbox"><summary>News markers (<span id="evn">0</span>)</summary>
+      <textarea id="events" rows="3" placeholder="one per line, PT:  2026-11-30 08:02 Reuters: board member resigns"></textarea>
+    </details>
+    <div class="cw"><div id="legend"></div><div id="tip"></div><div id="chart"></div></div>
+  </div>
+  <div class="card">
+    <div class="tabs">
+      <button id="t1" class="on">Trades</button><button id="t2">Wallets</button>
+      <input id="filt" placeholder="search: wallet, trader…" style="flex:1;min-width:200px">
+      <label class="hint" style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="follow" checked> Only trades in chart view</label>
+      <label class="hint" style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="allm"> All markets</label>
+      <button id="clr">Clear filters</button><button id="csv">Copy CSV</button><button id="dl">Download CSV</button>
+    </div>
+    <div class="tabs"><span class="hint" id="tcount"></span><div id="fchips"></div></div>
+    <div class="scroll"><table id="tbl"></table></div>
+  </div>
+</main>
+<div class="pop" id="pop" style="display:none"></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const LC=LightweightCharts,GREEN='#14965a',RED='#d23c32';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(x,d=2)=>Number(x).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const short=w=>w?w.slice(0,6)+'…'+w.slice(-4):'';
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+const msg=(t,e)=>{$('msg').textContent=t;$('msg').className=e?'err':''};
+const PTF=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const ptStr=ts=>PTF.format(new Date(ts*1000));
+const ptNow=()=>ptStr(Date.now()/1000).slice(0,16).replace(' ','T');
+const shift=(s,h)=>{const d=new Date(s+':00Z');d.setUTCHours(d.getUTCHours()-h);return d.toISOString().slice(0,16)};
+const ptOff=t=>{const d=new Date(t*1000),p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(d),g=k=>+p.find(x=>x.type===k).value;
+  return (Date.UTC(g('year'),g('month')-1,g('day'),g('hour'),g('minute'),g('second'))-d.getTime())/1000};
+const OFF=ptOff(Math.floor(Date.now()/1000));      // chart labels read as Pacific time
+const AUTO_NAME=/^0x[0-9a-fA-F]{40}-\d+$/;        // Polymarket's default "address-timestamp" name
+
+let DATA=[],EV=null,MK=null,OUT0={},WIN=null,HL='',MIN=0,DIR='all',VIEW='t',SORT={k:'ts',d:1},FILTERS={};
+
+// ---------- fetch ----------
+try{const s=store('pmdash')||{};if(s.slug)$('slug').value=s.slug;if(s.start)$('start').value=s.start;if(s.end)$('end').value=s.end}catch(e){}
+if(!$('start').value)$('start').value=shift(ptNow(),24);
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{
+  $('end').value='';
+  if(b.dataset.h!=='all'){$('start').value=shift(ptNow(),+b.dataset.h);return}
+  const ev=await getEvent();if(!ev)return;
+  const t=Math.min(...ev.markets.map(m=>Date.parse(m.start)||Infinity));
+  $('start').value=isFinite(t)?ptStr(t/1000-3600).slice(0,16).replace(' ','T'):shift(ptNow(),24*30);
+});
+async function getEvent(){
+  const s=$('slug').value.trim();if(!s){msg('paste a slug first',1);return null}
+  const j=await (await fetch('api/event?slug='+encodeURIComponent(s))).json();
+  if(j.error){msg(j.error,1);return null}return j;
+}
+$('slug').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+$('go').onclick=async()=>{
+  $('go').disabled=true;msg('fetching trades…');
+  try{
+    const ev=await getEvent();if(!ev)return;
+    store('pmdash',{slug:$('slug').value,start:$('start').value,end:$('end').value});
+    const q=new URLSearchParams({slug:$('slug').value,start:$('start').value,end:$('end').value});
+    const j=await (await fetch('api/trades?'+q)).json();
+    if(j.error){msg(j.error,1);return}
+    EV=ev;OUT0={};for(const m of ev.markets)OUT0[m.label]=(m.outcomes&&m.outcomes[0])||'Yes';
+    for(const r of j.rows)if(AUTO_NAME.test(r.trader))r.trader='';
+    DATA=j.rows;$('title').textContent=j.title;HL='';WIN=null;
+    const counts={};for(const r of DATA)counts[r.type]=(counts[r.type]||0)+1;
+    const keep=store('tr_mk_'+$('slug').value);
+    MK=(keep&&counts[keep])?keep:(j.order||[]).find(l=>counts[l])||Object.keys(counts)[0]||null;
+    msg(DATA.length+' trades');tabs();drawChart(true);
+  }catch(e){msg(String(e),1)}
+  finally{$('go').disabled=false}
+};
+
+// ---------- market tabs ----------
+function tabs(){
+  const order=EV.markets.map(m=>m.label),agg={};
+  for(const r of DATA){const a=agg[r.type]||(agg[r.type]={n:0,v:0});a.n++;a.v+=r.usdc}
+  $('mk').innerHTML=order.filter(l=>agg[l]).map(l=>`<div class="mt${l===MK?' on':''}" data-l="${esc(l)}"><b>${esc(l)}</b><span>${agg[l].n} trades · $${fmt(agg[l].v,0)}</span></div>`).join('')
+    +(order.some(l=>!agg[l])?`<span class="hint" style="align-self:center">${order.filter(l=>!agg[l]).length} market(s) with no trades in this window</span>`:'');
+}
+$('mk').onclick=e=>{const t=e.target.closest('.mt');if(!t)return;MK=t.dataset.l;store('tr_mk_'+$('slug').value,MK);HL='';WIN=null;tabs();drawChart(true)};
+
+// ---------- chart ----------
+const yesP=r=>r.outcome===OUT0[r.type]?r.price:1-r.price;
+const bull=r=>(r.side==='BUY')===(r.outcome===OUT0[r.type]);
+const chart=LC.createChart($('chart'),{autoSize:true,
+  layout:{background:{color:'#fff'},textColor:'#6b6b72',fontFamily:'system-ui,-apple-system,Segoe UI,sans-serif',panes:{separatorColor:'#e2e2dc'}},
+  grid:{vertLines:{visible:false},horzLines:{color:'#f0f1f4'}},
+  rightPriceScale:{borderVisible:false,scaleMargins:{top:.08,bottom:.06}},
+  timeScale:{borderVisible:false,timeVisible:true,secondsVisible:true,rightOffset:3,minBarSpacing:0.001},
+  crosshair:{mode:LC.CrosshairMode.Normal,horzLine:{labelBackgroundColor:'#16161a'},vertLine:{labelBackgroundColor:'#16161a'}}});
+const pct={type:'custom',minMove:.001,formatter:p=>(p*100).toFixed(1)+'%'};
+const line=chart.addSeries(LC.LineSeries,{color:'#30343b',lineWidth:1,lineType:LC.LineType.WithSteps,priceFormat:pct,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false});
+const vol=chart.addSeries(LC.HistogramSeries,{priceFormat:{type:'custom',minMove:1,formatter:v=>v>=1e3?(v/1e3).toFixed(1)+'k':v.toFixed(0)},priceLineVisible:false,lastValueVisible:false},1);
+chart.panes()[1].setStretchFactor(.22);
+
+// Bubble primitive: one circle per trade, area ~ USDC
+let BUB=[],NEWS=[],G=1;
+const rad=u=>Math.max(2.5,Math.min(34,.27*Math.sqrt(u)));
+class Bubbles{
+  attached(p){this.req=p.requestUpdate}
+  update(){this.req&&this.req()}
+  paneViews(){return [{zOrder:()=> 'top',renderer:()=>({draw:t=>t.useBitmapCoordinateSpace(s=>{
+    const c=s.context,hr=s.horizontalPixelRatio,vr=s.verticalPixelRatio,ts=chart.timeScale(),H=s.bitmapSize.height;
+    // news lines
+    c.lineWidth=Math.max(1,hr);c.setLineDash([5*hr,4*hr]);c.strokeStyle='#1652f0';c.fillStyle='#1652f0';c.font=`${11*vr}px system-ui`;
+    for(const e of NEWS){const i=ts.timeToIndex(e.time,true),x=i===null?null:ts.logicalToCoordinate(i);if(x===null)continue;c.beginPath();c.moveTo(x*hr,0);c.lineTo(x*hr,H);c.stroke();c.fillText(e.label,x*hr+4*hr,30*vr)}
+    c.setLineDash([]);
+    for(const b of BUB){
+      const x=ts.timeToCoordinate(b.t),y=line.priceToCoordinate(b.y);b.x=x;b.py=y;
+      if(x===null||y===null)continue;
+      const dim=HL&&b.r.wallet!==HL;
+      c.beginPath();c.arc(x*hr,y*vr,b.rad*hr,0,Math.PI*2);
+      c.fillStyle=b.up?(dim?'rgba(20,150,90,.08)':'rgba(20,150,90,.35)'):(dim?'rgba(210,60,50,.08)':'rgba(210,60,50,.35)');c.fill();
+      c.lineWidth=(HL&&!dim?2:1)*hr;c.strokeStyle=HL&&!dim?'#000':(b.up?(dim?'rgba(20,150,90,.2)':GREEN):(dim?'rgba(210,60,50,.2)':RED));c.stroke();
+    }
+  })})}]}
+}
+const bubbles=new Bubbles();line.attachPrimitive(bubbles);
+
+function parseEvents(){
+  const out=[];for(const ln of $('events').value.split('\n')){const m=ln.trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2})?)\s*(.*)$/);
+    if(m){const t=Date.parse(m[1]+'T'+(m[2].length<5?'0'+m[2]:m[2])+'Z')/1000;out.push({time:Math.floor(t),label:m[3]||m[2]})}}
+  $('evn').textContent=out.length;return out;   // parsed as PT wall-clock = chart time
+}
+const mrows=()=>DATA.filter(r=>r.type===MK);
+const passSize=r=>r.usdc>=MIN&&(DIR==='all'||(DIR==='yes')===bull(r));
+function drawChart(fit){
+  const R=mrows();
+  // everything sits on one even time grid G so the x axis is proportional to real time
+  // (the chart library spaces points by count, not by time)
+  const span=R.length?R[R.length-1].ts-R[0].ts:3600;
+  G=[1,2,5,10,15,30,60,120,300,600,900,1800,3600].find(s=>span/s<=20000)||3600;
+  const snap=ts=>Math.floor((ts+OFF)/G)*G;
+  const by=new Map();for(const r of R)by.set(snap(r.ts),yesP(r));
+  if(R.length)for(let t=snap(R[0].ts);t<=snap(R[R.length-1].ts);t+=G)if(!by.has(t))by.set(t,null);
+  line.setData([...by].sort((a,b)=>a[0]-b[0]).map(([time,value])=>value===null?{time}:{time,value}));
+  // volume per bucket (a multiple of G), coloured by which side put in more money
+  const step=[60,300,900,1800,3600,7200,14400,43200,86400].find(s=>s%G===0&&span/s<=160)||86400;
+  const vb=new Map();for(const r of R){const k=Math.floor((r.ts+OFF)/step)*step,v=vb.get(k)||{t:0,y:0};v.t+=r.usdc;if(bull(r))v.y+=r.usdc;vb.set(k,v)}
+  vol.setData([...vb].sort((a,b)=>a[0]-b[0]).map(([time,v])=>({time,value:v.t,color:v.y>=v.t-v.y?'rgba(20,150,90,.55)':'rgba(210,60,50,.55)'})));
+  NEWS=parseEvents();
+  bubbleData();
+  if(fit)chart.timeScale().fitContent();
+  $('legend').textContent=MK?`${MK} · ${OUT0[MK]||'Yes'} price · volume per ${step>=3600?step/3600+'h':step/60+'m'}`:'';
+  render();
+}
+function bubbleData(){
+  const R=mrows(),S=R.filter(passSize);
+  BUB=S.map(r=>({t:Math.floor((r.ts+OFF)/G)*G,y:yesP(r),up:bull(r),rad:rad(r.usdc),r})).sort((a,b)=>b.rad-a.rad);  // big first, small on top
+  $('bcount').textContent=`${S.length.toLocaleString()} of ${R.length.toLocaleString()} trades shown`;
+  bubbles.update();
+}
+// hover + click
+function hit(pt){if(!pt)return null;let best=null,bd=1e9;
+  for(const b of BUB){if(b.x==null||b.py==null)continue;const d=Math.hypot(b.x-pt.x,b.py-pt.y);if(d<=Math.max(b.rad,5)&&d<bd){bd=d;best=b}}return best}
+chart.subscribeCrosshairMove(p=>{
+  const b=hit(p.point),tip=$('tip');
+  if(!b){tip.style.display='none';return}
+  const r=b.r;
+  tip.innerHTML=`<b>${esc(r.time)}</b><br>${esc(r.side)} ${esc(r.outcome)} @ ${r.price.toFixed(3)} · ${fmt(r.size)} sh<br><b>$${fmt(r.usdc)}</b> · ${esc(r.trader||short(r.wallet))}`;
+  tip.style.display='block';
+  const W=$('chart').clientWidth;tip.style.left=Math.min(W-290,p.point.x+14)+'px';tip.style.top=Math.max(0,p.point.y-60)+'px';
+});
+chart.subscribeClick(p=>{const b=hit(p.point);
+  if(!b){if(HL){HL='';$('filt').value='';bubbles.update();render()}return}
+  HL=HL===b.r.wallet?'':b.r.wallet;$('filt').value=HL;bubbles.update();render()});
+let wt=null;
+chart.timeScale().subscribeVisibleTimeRangeChange(r=>{clearTimeout(wt);wt=setTimeout(()=>{WIN=r?[ptStr(r.from-OFF),ptStr(r.to-OFF+G)]:null;render()},120)});
+$('minsz').onclick=e=>{const v=e.target.dataset.v;if(v==null)return;MIN=+v;$('minc').value='';for(const b of $('minsz').children)b.className=b.dataset.v===v?'on':'';bubbleData();render()};
+$('minc').oninput=()=>{MIN=+$('minc').value||0;for(const b of $('minsz').children)b.className=+b.dataset.v===MIN?'on':'';bubbleData();render()};
+$('dir').onclick=e=>{const v=e.target.dataset.v;if(!v)return;DIR=v;for(const b of $('dir').children)b.className=b.dataset.v===v?'on':'';bubbleData();render()};
+try{$('events').value=localStorage.getItem('pmdash_ev')||''}catch(e){}
+$('events').oninput=()=>{try{localStorage.setItem('pmdash_ev',$('events').value)}catch(e){};NEWS=parseEvents();bubbles.update()};
+
+// ---------- table ----------
+const COLS=[['time','Time (PT)','time'],['type','Market','cat'],['outcome','Outcome','cat'],['side','Side','cat'],['price','Price','num',3],
+  ['size','Shares','num',2],['usdc','USDC','num',2],['trader','Trader','cat'],['wallet','Wallet','cat']];
+const WCOLS=[['wallet','Wallet','cat'],['trader','Trader','cat'],['n','Trades','num',0],['buy','Bought $','num',2],['sell','Sold $','num',2],['net','Net $ in','num',2],['first','First trade (PT)','time']];
+function scope(){   // rows before column filters: market, chart view, size filter, search
+  const f=$('filt').value.trim().toLowerCase();
+  return DATA.filter(r=>($('allm').checked||r.type===MK)&&passSize(r)
+    &&(!$('follow').checked||!WIN||(r.time>=WIN[0]&&r.time<=WIN[1]))
+    &&(!f||[r.wallet,r.trader,r.outcome,r.type,r.side,r.tx].join(' ').toLowerCase().includes(f)));
+}
+const cellVal=(r,k)=>k==='trader'?(r.trader||'(no name)'):String(r[k]);
+function passCol(r,skip){
+  for(const [k,f] of Object.entries(FILTERS)){if(k===skip)continue;
+    if(f.ex){if(f.ex.has(cellVal(r,k)))return false}
+    else{const v=r[k];if(f.min!==''&&f.min!=null&&v<(typeof v==='number'?+f.min:f.min))return false;if(f.max!==''&&f.max!=null&&v>(typeof v==='number'?+f.max:f.max))return false}}
+  return true;
+}
+const rows=()=>scope().filter(r=>passCol(r));
+function stats(R){
+  const vol=R.reduce((a,r)=>a+r.usdc,0),yes=R.filter(bull).reduce((a,r)=>a+r.usdc,0),big=R.reduce((m,r)=>Math.max(m,r.usdc),0);
+  $('stats').innerHTML=[[R.length.toLocaleString(),'trades'],['$'+fmt(vol,0),'volume'],[vol?Math.round(100*yes/vol)+'%':'–','of $ bet Yes'],[new Set(R.map(r=>r.wallet)).size,'wallets'],['$'+fmt(big,0),'largest trade']]
+    .map(([b,s])=>`<div><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+}
+function wallets(R){
+  const m={};for(const r of R){const w=m[r.wallet]||(m[r.wallet]={wallet:r.wallet,trader:r.trader,n:0,buy:0,sell:0,first:r.time});
+    w.n++;r.side==='BUY'?w.buy+=r.usdc:w.sell+=r.usdc;if(r.time<w.first)w.first=r.time}
+  return Object.values(m).map(w=>({...w,net:w.buy-w.sell}));
+}
+function render(){
+  const all=rows();stats(all);
+  const C=VIEW==='t'?COLS:WCOLS;let R=VIEW==='t'?all:wallets(all);
+  const k=SORT.k==='time'?'ts':SORT.k,key=(VIEW==='w'&&k==='ts')?'first':k;
+  R=[...R].sort((a,b)=>(a[key]>b[key]?1:a[key]<b[key]?-1:0)*SORT.d);
+  $('tcount').textContent=`${R.length.toLocaleString()} ${VIEW==='t'?'trades':'wallets'}${R.length>3000?' (first 3,000 shown; CSV has all)':''}`;
+  const cell=(r,[c,,kind,d])=>{const v=r[c];
+    if(c==='wallet')return `<td><a class="w" href="https://polymarket.com/profile/${esc(v)}" target="_blank" title="${esc(v)}">${esc(short(v))}</a></td>`;
+    if(c==='side')return `<td class="${esc(v)}">${esc(v)}</td>`;
+    return kind==='num'?`<td class="n">${fmt(v,d)}</td>`:`<td>${esc(v)}</td>`};
+  $('tbl').innerHTML=`<thead><tr>${C.map(([c,h,kind])=>{const act=VIEW==='t'&&FILTERS[c];
+    return `<th class="${kind==='num'?'n':''}">${h}${SORT.k===c?(SORT.d>0?' ▲':' ▼'):''}${VIEW==='t'?`<button class="fb${act?' act':''}" data-c="${c}" title="Filter / sort">▾</button>`:`<button class="fb" data-s="${c}">⇅</button>`}</th>`}).join('')}</tr></thead><tbody>`+
+    R.slice(0,3000).map(r=>`<tr>${C.map(c=>cell(r,c)).join('')}</tr>`).join('')+'</tbody>';
+  $('fchips').innerHTML=Object.entries(FILTERS).map(([c,f])=>{const lab=COLS.find(x=>x[0]===c)[1];
+    return `<span data-x="${c}" title="remove">${esc(lab)}: ${f.ex?`${f.ex.size} hidden`:`${f.min||'…'} → ${f.max||'…'}`} ✕</span>`}).join('');
+}
+$('fchips').onclick=e=>{const c=e.target.dataset.x;if(c){delete FILTERS[c];render()}};
+$('tbl').onclick=e=>{
+  const s=e.target.dataset.s;if(s){SORT={k:s,d:SORT.k===s?-SORT.d:-1};render();return}
+  const c=e.target.dataset.c;if(c)openPop(c,e.target);
+};
+// Google-Sheets-style filter popover
+function openPop(c,btn){
+  const [,label,kind,d]=COLS.find(x=>x[0]===c),P=$('pop'),cur=FILTERS[c];
+  let html=`<div class="srt"><button data-sd="1">Sort A → Z</button><button data-sd="-1">Sort Z → A</button></div>`;
+  if(kind==='cat'){
+    const cnt=new Map();for(const r of scope())if(passCol(r,c)){const v=cellVal(r,c);cnt.set(v,(cnt.get(v)||0)+1)}
+    const vals=[...cnt].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(b[0])),ex=new Set(cur&&cur.ex||[]);
+    html+=`<b>Filter by values</b><input id="ps" placeholder="Search ${esc(label.toLowerCase())}…" style="margin-top:6px">
+      <div class="acts" style="margin-top:6px"><span><a data-a="all">Select all</a> · <a data-a="none">Clear</a></span><span class="hint">${vals.length} values</span></div>
+      <div class="lst">${vals.slice(0,2000).map(([v,n])=>`<label data-v="${esc(v)}"><input type="checkbox" ${ex.has(v)?'':'checked'} value="${esc(v)}"><em title="${esc(v)}">${esc(c==='wallet'?short(v)+' '+(DATA.find(r=>r.wallet===v)?.trader||''):v)}</em><span>${n}</span></label>`).join('')}</div>`;
+  } else {
+    const ph=kind==='time'?'YYYY-MM-DD HH:MM:SS':'number';
+    html+=`<b>Filter by condition</b><div class="rng"><label class="f">Min<input id="pmin" placeholder="${ph}" value="${esc(cur?cur.min||'':'')}"></label><label class="f">Max<input id="pmax" placeholder="${ph}" value="${esc(cur?cur.max||'':'')}"></label></div>
+      ${kind==='num'?`<div class="acts"><span>${[10,100,1000,10000].map(v=>`<a data-q="${v}">≥ ${v>=1000?v/1000+'k':v}</a>`).join(' · ')}</span></div>`:''}`;
+  }
+  html+=`<div class="foot"><button data-a="reset">Reset</button><button data-a="cancel">Cancel</button><button class="pri" data-a="ok">OK</button></div>`;
+  P.innerHTML=html;P.style.display='block';
+  const r=btn.getBoundingClientRect();P.style.left=Math.max(8,Math.min(innerWidth-300,r.left-140))+'px';P.style.top=Math.min(innerHeight-420,r.bottom+6)+'px';
+  const ps=$('ps');if(ps){ps.focus();ps.oninput=()=>{const q=ps.value.toLowerCase();for(const l of P.querySelectorAll('.lst label'))l.style.display=l.textContent.toLowerCase().includes(q)?'':'none'}}
+  P.onclick=e=>{
+    const a=e.target.dataset.a,sd=e.target.dataset.sd,q=e.target.dataset.q;
+    const vis=()=>[...P.querySelectorAll('.lst label')].filter(l=>l.style.display!=='none').map(l=>l.querySelector('input'));
+    if(sd){SORT={k:c,d:+sd};close();render()}
+    if(q){$('pmin').value=q;$('pmax').value=''}
+    if(a==='all')vis().forEach(i=>i.checked=true);
+    if(a==='none')vis().forEach(i=>i.checked=false);
+    if(a==='reset'){delete FILTERS[c];close();render()}
+    if(a==='cancel')close();
+    if(a==='ok'){
+      if(kind==='cat'){const ex=new Set([...P.querySelectorAll('.lst input')].filter(i=>!i.checked).map(i=>i.value));ex.size?FILTERS[c]={ex}:delete FILTERS[c]}
+      else{const mn=$('pmin').value.trim(),mx=$('pmax').value.trim();(mn||mx)?FILTERS[c]={min:mn,max:mx}:delete FILTERS[c]}
+      close();render();
+    }
+  };
+}
+function close(){$('pop').style.display='none'}
+document.addEventListener('mousedown',e=>{if($('pop').style.display==='block'&&!e.target.closest('#pop')&&!e.target.closest('.fb'))close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$('t1').onclick=()=>{VIEW='t';$('t1').className='on';$('t2').className='';SORT={k:'time',d:1};render()};
+$('t2').onclick=()=>{VIEW='w';$('t2').className='on';$('t1').className='';SORT={k:'buy',d:-1};render()};
+$('filt').oninput=()=>{HL='';bubbles.update();render()};
+$('follow').onchange=render;$('allm').onchange=render;
+$('clr').onclick=()=>{FILTERS={};$('filt').value='';HL='';bubbles.update();render()};
+function csv(){const R=rows(),C=[...COLS,['tx','Tx']];
+  return [C.map(c=>c[1]).join(','),...R.map(r=>C.map(([c])=>'"'+String(r[c]??'').replace(/"/g,'""')+'"').join(','))].join('\n')}
+$('csv').onclick=async()=>{try{await navigator.clipboard.writeText(csv());msg('CSV copied')}catch(e){msg('copy failed',1)}};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));a.download='pm_trades.csv';a.click()};
+}
+</script></body></html>
